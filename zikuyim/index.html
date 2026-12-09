@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ארנק זיכויים</title>
+<meta name="claude:search" content="ארנק אישי לריכוז זיכויים, גיפטקארדים ושוברים במקום אחד. מוסיפים כרטיס עם יתרה, תוקף וקוד, מורידים סכום בכל ניצול, ורואים מה עומד לפוג בקרוב. כל כרטיס נראה כמו כרטיס פלסטיק צבעוני בארנק, עם יתרה כוללת בראש הדף.">
+<meta name="theme-color" content="#ff5a36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="זיכויים">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: אישי, מסודר, מהיר — כלי יומיומי בכיס
+   IDEA: ארנק פתוח, כל זיכוי הוא כרטיס פלסטיק בצבע החנות
+   PICTURE: ערימת הכרטיסים עצמה, עם יתרה כוללת גדולה מעליה
+   COLOUR/TYPE: רקע חם-לבן / לילה כהה, כרטיסים בצבעים עזים, אקסנט קורל; Rubik + Heebo
+   LAYOUT: כותרת עם סכום, פס התראות, חיפוש וסינון, רשת כרטיסים */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121318);--panel:light-dark(#fff,#1c1e25);--ink:light-dark(#17181c,#f1efe9);--mute:light-dark(#6b6a66,#a2a19c);--line:light-dark(#e3ded5,#2c2f38);--acc:#ff5a36;--warn:light-dark(#b4410f,#ff8a5c);--warnbg:light-dark(#fff0e6,#3a2219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Rubik,Heebo,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:28px 0 18px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.top h1{margin:0;font-size:20px;font-weight:600;color:var(--mute)}
+.total{font-size:clamp(40px,9vw,64px);line-height:1.05;font-weight:700;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:15px}
+.save{font-size:13px;color:var(--mute);margin-top:4px}
+</style>
+<header class="wrap top">
+  <div>
+    <h1>ארנק זיכויים וגיפטקארדים</h1>
+    <div class="total num" id="total">₪0</div>
+    <div class="sub" id="sub"></div>
+    <div class="save" id="save">טוען…</div>
+  </div>
+  <div style="display:flex;gap:8px"><button class="btn" id="bkBtn">גיבוי</button><button class="btn pri" id="addBtn">+ הוספת כרטיס</button></div>
+</header>
+
+<style>
+.alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.alert{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:10px 14px;font-weight:500;cursor:pointer;border:0;text-align:start;width:100%}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.bar input{flex:1 1 220px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<section class="wrap">
+  <div class="alerts" id="alerts"></div>
+  <div class="bar">
+    <input id="q" type="search" placeholder="חיפוש לפי חנות, קוד או הערה" aria-label="חיפוש">
+    <div class="chips" id="chips"></div>
+  </div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px;padding-bottom:60px}
+.card{position:relative;aspect-ratio:1.586;border-radius:18px;padding:18px 20px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 10px 24px -12px rgba(0,0,0,.45);overflow:hidden;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.card::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 100% 0,rgba(255,255,255,.22),transparent 55%);pointer-events:none}
+.card.off{filter:grayscale(.85);opacity:.6}
+.c-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.store{font-family:Rubik;font-weight:600;font-size:21px;line-height:1.15;overflow-wrap:anywhere}
+.kind{font-size:13px;background:rgba(255,255,255,.2);padding:2px 10px;border-radius:20px;white-space:nowrap}
+.bal{font-family:Rubik;font-weight:700;font-size:34px;line-height:1}
+.of{font-size:13px;opacity:.85}
+.c-bot{display:flex;justify-content:space-between;gap:8px;font-size:13px;align-items:flex-end}
+.tag{background:#fff;color:#b4410f;font-weight:700;padding:2px 9px;border-radius:20px;white-space:nowrap}
+.empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:50px 10px;border:2px dashed var(--line);border-radius:18px}
+.note{font-size:13px;color:var(--mute);margin:-6px 0 14px}
+</style>
+<main class="wrap">
+  <p class="note" id="sampleNote" hidden>הכרטיסים שמופיעים כרגע הם דוגמה. אפשר למחוק אותם ולהוסיף את שלך.</p>
+  <div class="grid" id="grid"></div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,10,14,.5);display:none;align-items:flex-end;justify-content:center;z-index:10;padding:0}
+.ov.on{display:flex}
+.sheet{background:var(--panel);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:22px max(5vw,18px) 26px}
+@media(min-width:640px){.ov{align-items:center}.sheet{border-radius:20px}}
+.sheet h2{margin:0 0 14px;font-size:24px}
+.f{display:grid;gap:12px}
+.f label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.f input,.f select,.f textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px;color:var(--ink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.acts .sp{flex:1}
+.det{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:6px 0 14px}
+.det dt{color:var(--mute)}.det dd{margin:0;overflow-wrap:anywhere}
+.code{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.code b{font-family:ui-monospace,monospace;letter-spacing:.04em;font-size:17px}
+.log{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log .amt{white-space:nowrap;font-weight:700}
+.toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:20}
+.toast.on{display:flex}
+.toast button{background:none;border:0;color:var(--acc);font-weight:700;cursor:pointer;min-height:36px}
+</style>
+<div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">ביטול</button></div>
+
+<script type="application/json" id="state">{"sample":true,"savedAt":0,"cards":[{"id":"s1","store":"קסטרו","kind":"זיכוי","amount":350,"balance":350,"exp":"2027-01-05","code":"KS-55821","pin":"","note":"החזרת מעיל","created":"2026-11-20","log":[]},{"id":"s2","store":"BuyMe","kind":"גיפטקארד","amount":500,"balance":180,"exp":"2030-06-01","code":"8812 4410 9921","pin":"4471","note":"מתנה מהעבודה","created":"2025-09-01","log":[{"d":"2026-03-14","amt":320,"note":"מסעדה"}]},{"id":"s3","store":"שופרסל","kind":"שובר","amount":200,"balance":200,"exp":"","code":"SH200-7781","pin":"","note":"","created":"2026-10-02","log":[]},{"id":"s4","store":"איקאה","kind":"זיכוי","amount":120,"balance":0,"exp":"2026-12-31","code":"IK-3390","pin":"","note":"","created":"2026-05-10","log":[{"d":"2026-08-02","amt":120,"note":"מדפים"}]}]}</script>
+
+<script>
+{
+let S=JSON.parse(document.getElementById('state').textContent);
+const LS='wallet-gift-v1';
+try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l&&l.savedAt>(S.savedAt||0))S=l}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const ils=n=>'₪'+Number(n||0).toLocaleString('he-IL',{maximumFractionDigits:2});
+const pad=n=>String(n).padStart(2,'0');
+const now=new Date();const today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const T0=pd(today);
+const daysTo=s=>s?Math.round((pd(s)-T0)/864e5):null;
+const fd=s=>s?pd(s).toLocaleDateString('he-IL'):'ללא תוקף';
+const COLS=['#2643d8','#e4553a','#6b2e8f','#0f7c86','#2a2d36','#b5790c','#c2366e','#3d5a80'];
+const col=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return COLS[h%COLS.length]};
+const st=c=>c.balance<=0?'used':(c.exp&&daysTo(c.exp)<0?'expired':(c.exp&&daysTo(c.exp)<=30?'soon':'active'));
+let filter='active',q='',pending=null;
+
+/* ---------- save (on this device) ---------- */
+function setSave(t){$('save').textContent=t}
+function persist(){
+  S.savedAt=Date.now();S.sample=false;
+  try{localStorage.setItem(LS,JSON.stringify(S));setSave('נשמר בטלפון · '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}))}
+  catch(e){setSave('השמירה נכשלה — כדאי לגבות')}
+}
+setSave(S.savedAt?'נשמר בטלפון':'עוד לא נשמרו כרטיסים');
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- backup ---------- */
+function showBackup(){
+  open(`<h2>גיבוי ושחזור</h2>
+  <p class="sub">הכרטיסים נשמרים רק בטלפון הזה. כדאי לשמור גיבוי מדי פעם (למשל לוואטסאפ לעצמך או לדרייב), וגם כדי להעביר את הכרטיסים למכשיר אחר.</p>
+  <div class="acts"><button class="btn pri" id="bkOut">שמירת קובץ גיבוי</button><button class="btn" id="bkCopy">העתקת הגיבוי כטקסט</button></div>
+  <form class="f" id="bkF" style="margin-top:18px">
+    <label>שחזור מקובץ גיבוי<input type="file" name="file" accept=".json,application/json"></label>
+    <label>או הדבקת טקסט גיבוי<textarea name="txt" rows="3"></textarea></label>
+    <div class="acts"><button class="btn">שחזור</button><span class="sp"></span><button type="button" class="btn" data-close>סגירה</button></div>
+    <p class="sub" id="bkMsg"></p>
+  </form>`);
+  const data=()=>JSON.stringify(S);
+  $('bkOut').onclick=async()=>{const name=`zikuyim-${today}.json`,blob=new Blob([data()],{type:'application/json'});
+    const file=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'גיבוי זיכויים'});return}catch(e){if(e.name==='AbortError')return}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()};
+  $('bkCopy').onclick=e=>{navigator.clipboard?.writeText(data()).then(()=>{e.target.textContent='הועתק ✓'},()=>{})};
+  const f=$('bkF');
+  f.onsubmit=async e=>{e.preventDefault();let t=f.txt.value.trim();
+    if(f.file.files[0])t=await f.file.files[0].text();
+    try{const n=JSON.parse(t);if(!Array.isArray(n.cards))throw 0;
+      S.cards=n.cards.map(c=>({log:[],pin:'',note:'',code:'',exp:'',...c}));persist();render();close()}
+    catch(_){$('bkMsg').textContent='הגיבוי לא תקין'}};
+}
+
+/* ---------- render ---------- */
+const FL=[['active','פעילים'],['soon','עומדים לפוג'],['used','נוצלו / פגו'],['all','הכל']];
+function render(){
+  const act=S.cards.filter(c=>['active','soon'].includes(st(c)));
+  $('total').textContent=ils(act.reduce((a,c)=>a+Number(c.balance),0));
+  $('sub').textContent=`${act.length} כרטיסים פעילים`+(S.cards.length>act.length?` · ${S.cards.length-act.length} בארכיון`:'');
+  $('sampleNote').hidden=!S.sample;
+  const soon=S.cards.filter(c=>st(c)==='soon').sort((a,b)=>a.exp.localeCompare(b.exp));
+  $('alerts').innerHTML=soon.map(c=>{const d=daysTo(c.exp);return `<button class="alert" data-id="${esc(c.id)}">⏳ ${esc(c.store)}: ${ils(c.balance)} יפוג ${d===0?'היום':d===1?'מחר':'בעוד '+d+' ימים'}</button>`}).join('');
+  $('chips').innerHTML=FL.map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${filter===k}">${l}</button>`).join('');
+  const rank={soon:0,active:1,expired:2,used:3};
+  let list=S.cards.filter(c=>{const s=st(c);
+    if(filter==='active'&&!['active','soon'].includes(s))return false;
+    if(filter==='soon'&&s!=='soon')return false;
+    if(filter==='used'&&!['used','expired'].includes(s))return false;
+    if(q){const t=(c.store+' '+c.code+' '+c.note+' '+c.kind).toLowerCase();if(!t.includes(q))return false}
+    return true});
+  list.sort((a,b)=>rank[st(a)]-rank[st(b)]||(a.exp||'9999').localeCompare(b.exp||'9999'));
+  $('grid').innerHTML=list.length?list.map(c=>{const s=st(c),d=daysTo(c.exp);
+    return `<div class="card${s==='used'||s==='expired'?' off':''}" tabindex="0" role="button" data-id="${esc(c.id)}" style="background:linear-gradient(135deg,${col(c.store)},${col(c.store)}cc)">
+      <div class="c-top"><div class="store">${esc(c.store)}</div><span class="kind">${esc(c.kind)}</span></div>
+      <div><div class="bal">${ils(c.balance)}</div>${Number(c.amount)!==Number(c.balance)?`<div class="of">מתוך ${ils(c.amount)}</div>`:''}</div>
+      <div class="c-bot"><span>${s==='used'?'נוצל במלואו':s==='expired'?'פג תוקף':'בתוקף עד '+fd(c.exp)}</span>${s==='soon'?`<span class="tag">${d===0?'היום':d+' ימים'}</span>`:''}</div>
+    </div>`}).join(''):`<div class="empty">${q?'לא נמצאו כרטיסים':filter==='active'?'אין כרטיסים פעילים. לחץ על "הוספת כרטיס" כדי להתחיל.':'אין כאן כרטיסים'}</div>`;
+}
+
+/* ---------- sheets ---------- */
+const ov=$('ov'),sh=$('sheet');
+function open(html){sh.innerHTML=html;ov.classList.add('on');const f=sh.querySelector('input,button');f&&f.focus()}
+function close(){ov.classList.remove('on')}
+ov.addEventListener('click',e=>{if(e.target===ov)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+const find=id=>S.cards.find(c=>c.id===id);
+
+function showCard(id){const c=find(id);if(!c)return;const s=st(c);
+  open(`<h2>${esc(c.store)}</h2>
+  <div class="bal num" style="font-size:40px">${ils(c.balance)}</div>
+  <div class="sub" style="margin-bottom:12px">${esc(c.kind)} · מתוך ${ils(c.amount)}${s==='soon'?` · <b style="color:var(--warn)">פג בעוד ${daysTo(c.exp)} ימים</b>`:''}</div>
+  <dl class="det">
+    <dt>תוקף</dt><dd>${fd(c.exp)}</dd>
+    ${c.code?`<dt>קוד</dt><dd class="code"><b>${esc(c.code)}</b><button class="btn" data-copy="${esc(c.code)}">העתקה</button></dd>`:''}
+    ${c.pin?`<dt>PIN</dt><dd class="code"><b data-pin>••••</b><button class="btn" data-show="${esc(c.pin)}">הצגה</button></dd>`:''}
+    ${c.note?`<dt>הערה</dt><dd>${esc(c.note)}</dd>`:''}
+    <dt>נוסף</dt><dd>${fd(c.created)}</dd>
+  </dl>
+  ${c.log.length?`<h3 style="font-size:16px;margin:0 0 6px">היסטוריית ניצול</h3><ul class="log">${c.log.map((l,i)=>`<li><span>${fd(l.d)}${l.note?' · '+esc(l.note):''}</span><span class="amt">−${ils(l.amt)} <button class="btn" style="min-height:32px;padding:0 8px;margin-inline-start:6px" data-unlog="${i}" aria-label="ביטול ניצול">↺</button></span></li>`).join('')}</ul>`:''}
+  <div class="acts">
+    ${c.balance>0?`<button class="btn pri" data-use="${esc(c.id)}">ניצלתי</button>`:''}
+    <button class="btn" data-edit="${esc(c.id)}">עריכה</button>
+    <span class="sp"></span>
+    <button class="btn" data-del="${esc(c.id)}" style="color:var(--warn)">מחיקה</button>
+    <button class="btn" data-close>סגירה</button>
+  </div>`);
+  sh.dataset.id=c.id;
+}
+
+function showUse(id){const c=find(id);
+  open(`<h2>ניצול — ${esc(c.store)}</h2><p class="sub">יתרה נוכחית: ${ils(c.balance)}</p>
+  <form class="f" id="useF">
+    <label>סכום שנוצל (₪)<input name="amt" type="number" inputmode="decimal" step="0.01" min="0.01" max="${c.balance}" required></label>
+    <label>על מה? (לא חובה)<input name="note" placeholder="למשל: חולצה"></label>
+    <div class="acts"><button class="btn pri">עדכון יתרה</button><button type="button" class="btn" data-all="${c.balance}">ניצלתי הכל</button><span class="sp"></span><button type="button" class="btn" data-back="${esc(c.id)}">חזרה</button></div>
+  </form>`);
+  const f=$('useF');
+  f.querySelector('[data-all]').onclick=()=>{f.amt.value=c.balance};
+  f.onsubmit=e=>{e.preventDefault();const a=Math.min(Number(f.amt.value),c.balance);if(!(a>0))return;
+    c.balance=Math.round((c.balance-a)*100)/100;c.log.unshift({d:today,amt:a,note:f.note.value.trim()});
+    persist();render();showCard(c.id)};
+}
+
+function showEdit(id){const c=id?find(id):{store:'',kind:'זיכוי',amount:'',balance:'',exp:'',code:'',pin:'',note:''};
+  open(`<h2>${id?'עריכת כרטיס':'כרטיס חדש'}</h2>
+  <form class="f" id="edF">
+    <label>חנות / רשת<input name="store" required value="${esc(c.store)}" list="stores" autocomplete="off"></label>
+    <datalist id="stores">${[...new Set(S.cards.map(x=>x.store))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+    <label>סוג<select name="kind">${['זיכוי','גיפטקארד','שובר','כרטיס מתנה','קופון'].map(k=>`<option${k===c.kind?' selected':''}>${k}</option>`).join('')}</select></label>
+    <div class="row2"><label>סכום מקורי (₪)<input name="amount" type="number" inputmode="decimal" step="0.01" min="0" required value="${esc(c.amount)}"></label>
+    <label>יתרה (₪)<input name="balance" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(c.balance)}" placeholder="כמו הסכום"></label></div>
+    <label>תוקף<input name="exp" type="date" value="${esc(c.exp)}"></label>
+    <div class="row2"><label>קוד / מספר כרטיס<input name="code" value="${esc(c.code)}" autocomplete="off"></label>
+    <label>PIN<input name="pin" value="${esc(c.pin)}" autocomplete="off"></label></div>
+    <label>הערה<input name="note" value="${esc(c.note)}"></label>
+    <div class="acts"><button class="btn pri">שמירה</button><span class="sp"></span><button type="button" class="btn" ${id?`data-back="${esc(id)}"`:'data-close'}>ביטול</button></div>
+  </form>`);
+  const f=$('edF');
+  f.onsubmit=e=>{e.preventDefault();
+    const amt=Number(f.amount.value)||0,bal=f.balance.value===''?amt:Number(f.balance.value);
+    const v={store:f.store.value.trim(),kind:f.kind.value,amount:amt,balance:bal,exp:f.exp.value,code:f.code.value.trim(),pin:f.pin.value.trim(),note:f.note.value.trim()};
+    if(!v.store)return;
+    if(S.sample&&!id){S.cards=S.cards.filter(x=>!/^s\d$/.test(x.id))}
+    if(id)Object.assign(c,v);else S.cards.push({id:'c'+Date.now().toString(36),created:today,log:[],...v});
+    filter='active';persist();render();close()};
+}
+
+/* ---------- toast + delete with undo ---------- */
+function del(id){const i=S.cards.findIndex(c=>c.id===id);if(i<0)return;
+  const [c]=S.cards.splice(i,1);pending={c,i};close();render();
+  $('toastMsg').textContent=`"${c.store}" נמחק`;$('toast').classList.add('on');
+  persist();setTimeout(()=>{$('toast').classList.remove('on');pending=null},5000)}
+$('toastUndo').onclick=()=>{if(!pending)return;S.cards.splice(pending.i,0,pending.c);pending=null;$('toast').classList.remove('on');persist();render()};
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('button,.card');if(!t)return;const d=t.dataset;
+  if(t.classList.contains('card')||t.classList.contains('alert'))return showCard(d.id);
+  if(d.f){filter=d.f;render()}
+  else if(d.use)showUse(d.use);
+  else if(d.edit)showEdit(d.edit);
+  else if(d.back)showCard(d.back);
+  else if(d.del)del(d.del);
+  else if('close' in d)close();
+  else if(d.copy){navigator.clipboard?.writeText(d.copy).then(()=>{t.textContent='הועתק ✓'},()=>{t.textContent='סמן והעתק ידנית'}).catch(()=>{})}
+  else if(d.show){const b=t.parentElement.querySelector('[data-pin]');b.textContent=b.textContent==='••••'?d.show:'••••'}
+  else if(d.unlog!==undefined){const c=find(sh.dataset.id),l=c.log.splice(Number(d.unlog),1)[0];c.balance=Math.round((c.balance+l.amt)*100)/100;persist();render();showCard(c.id)}
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('card')){e.preventDefault();showCard(e.target.dataset.id)}});
+$('addBtn').onclick=()=>showEdit(null);
+$('bkBtn').onclick=showBackup;
+$('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();if(q&&filter!=='all')filter='all';render()});
+render();
+}
+</script>
+</body>
+</html>
